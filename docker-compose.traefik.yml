@@ -1,0 +1,20 @@
+# Overlay optionnel pour déploiement derrière Traefik + réseau Docker externe Ollama
+# Utilisation :
+#   docker compose -f docker-compose.yml -f docker-compose.traefik.yml up -d --build
+
+services:
+  scenaria:
+    networks:
+      - ollama_net
+    labels:
+      - traefik.enable=${TRAEFIK_ENABLE:-true}
+      - traefik.docker.network=${OLLAMA_DOCKER_NETWORK:-ollama_net}
+      - traefik.http.routers.scenaria.rule=Host(`${SCENARIA_DOMAIN:-scenaria.example.com}`)
+      - traefik.http.routers.scenaria.entrypoints=websecure
+      - traefik.http.routers.scenaria.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.scenaria.loadbalancer.server.port=${PORT:-3080}
+
+networks:
+  ollama_net:
+    name: ${OLLAMA_DOCKER_NETWORK:-ollama_net}
+    external: true

@@ -1,0 +1,20 @@
+services:
+  scenaria:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: scenaria
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - PORT=${PORT:-3080}
+      - DB_PATH=/app/data/scenaria.db
+    volumes:
+      - ./data:/app/data
+    ports:
+      # Port interne configurable (127.0.0.1 par défaut pour reverse proxy, ou 0.0.0.0 en LAN)
+      - "${HOST_BIND:-127.0.0.1}:${PORT:-3080}:${PORT:-3080}"
+    extra_hosts:
+      # Permet de joindre un Ollama installé sur l'hôte via http://host.docker.internal:11434
+      - "host.docker.internal:host-gateway"

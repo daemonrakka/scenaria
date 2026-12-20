@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0e14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ScenarIA" />
+  <title>ScenarIA — Studio de Prompts Vidéo</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <section id="login-view" class="login-screen hidden" aria-label="Connexion ScenarIA">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="/icons/icon.svg" alt="ScenarIA" class="login-logo" />
+        <div>
+          <h1>ScenarIA</h1>
+          <p class="muted">Assembleur de scénarios vidéo · Ollama 2B · n8n</p>
+        </div>
+      </div>
+      <form id="login-form" class="stack-md">
+        <div class="field">
+          <label for="login-password">Mot de passe administrateur</label>
+          <div class="password-wrap">
+            <input
+              id="login-password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="Entrez votre mot de passe"
+              required
+            />
+            <button type="button" id="toggle-password-btn" class="icon-btn" title="Afficher / masquer">👁</button>
+          </div>
+        </div>
+        <div id="login-error" class="alert alert-error hidden"></div>
+        <button type="submit" id="login-submit" class="btn btn-primary btn-full">Se connecter</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <img src="/icons/icon.svg" alt="ScenarIA" class="brand-logo" />
+          <span class="brand-name">ScenarIA</span>
+        </div>
+        <div class="project-switcher">
+          <select id="project-select" aria-label="Projet actif"></select>
+          <button id="open-projects-modal-btn" class="btn btn-ghost btn-sm" title="Gérer les projets">
+            📁 Projets
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div id="ollama-pill" class="status-pill status-pill-muted" title="Statut Ollama">
+          <span class="dot"></span>
+          <span id="ollama-pill-text">Ollama…</span>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" title="Déconnexion">Déconnexion</button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="workspace" data-mobile-tab="builder">
+      <!-- MOBILE-ONLY PROJECTS & SCENES TAB (on desktop this lives as a compact bar in the right studio + modal) -->
+      <section id="panel-projects" class="panel panel-projects" data-tab-panel="projects">
+        <div class="panel-header">
+          <div>
+            <h2>Projets & Scènes</h2>
+            <p class="muted small">Organisez vos storyboards et rouvrez vos scènes modifiables</p>
+          </div>
+          <button id="mobile-new-project-btn" class="btn btn-secondary btn-sm">+ Projet</button>
+        </div>
+        <div id="mobile-projects-list" class="card-list"></div>
+
+        <div class="section-divider"></div>
+        <div class="panel-subheader">
+          <h3>Scènes du projet actif</h3>
+          <button id="mobile-new-scene-btn" class="btn btn-primary btn-sm">+ Nouvelle scène</button>
+        </div>
+        <div id="mobile-scenes-list" class="card-list"></div>
+      </section>
+
+      <!-- LEFT COLUMN (Desktop) / TAB 2 (Mobile): BLOCK BUILDER -->
+      <section id="panel-builder" class="panel panel-builder" data-tab-panel="builder">
+        <div class="builder-toolbar">
+          <div class="search-row">
+            <div class="search-input-wrap">
+              <span class="search-icon">🔍</span>
+              <input
+                id="block-search"
+                type="search"
+                placeholder="Rechercher une brique, un tag, un style…"
+                autocomplete="off"
+              />
+              <button id="clear-search-btn" class="icon-btn-sm hidden" title="Effacer la recherche">✕</button>
+            </div>
+            <button id="random-btn" class="btn btn-accent" title="Tirer aléatoirement les catégories non verrouillées">
+              🎲 Aléatoire
+            </button>
+            <button id="clear-unlocked-btn" class="btn btn-ghost" title="Décocher les briques non verrouillées">
+              ↺ Vider
+            </button>
+            <button id="new-category-btn" class="btn btn-secondary" title="Ajouter une catégorie personnalisée">
+              + Catégorie
+            </button>
+          </div>
+
+          <div class="tags-bar-wrap">
+            <span class="tags-label">Tags :</span>
+            <div id="tag-chips" class="tag-chips"></div>
+          </div>
+        </div>
+
+        <div id="categories-container" class="categories-list"></div>
+      </section>
+
+      <!-- RIGHT COLUMN (Desktop) / TAB 3 (Mobile): SCENE & PROMPT STUDIO -->
+      <section id="panel-studio" class="panel panel-studio" data-tab-panel="studio">
+        <!-- Desktop Scenes Strip -->
+        <div class="scenes-strip">
+          <div class="scenes-strip-header">
+            <div class="scenes-strip-title">
+              <strong id="active-project-name">Projet</strong>
+              <span id="scenes-count-badge" class="count-badge">0</span>
+            </div>
+            <button id="new-scene-btn" class="btn btn-secondary btn-sm">+ Nouvelle scène</button>
+          </div>
+          <div id="desktop-scenes-list" class="scenes-carousel"></div>
+        </div>
+
+        <!-- Active Scene Editor -->
+        <div class="studio-card">
+          <div class="scene-header-row">
+            <input
+              id="scene-title-input"
+              type="text"
+              class="scene-title-input"
+              placeholder="Titre de la scène (ex: Scène 01 — Ruelle sous la pluie)"
+            />
+            <span id="scene-status-badge" class="status-badge status-brouillon">Brouillon</span>
+          </div>
+
+          <div class="scene-meta-actions">
+            <div class="scene-meta-left">
+              <span id="unsaved-indicator" class="unsaved-pill hidden">● Non enregistré</span>
+              <span id="scene-updated-at" class="muted small"></span>
+            </div>
+            <div class="scene-meta-right">
+              <button id="save-scene-btn" class="btn btn-secondary btn-sm">💾 Enregistrer</button>
+              <button id="duplicate-scene-btn" class="btn btn-ghost btn-sm" title="Dupliquer cette scène">⧉ Dupliquer</button>
+              <button id="delete-scene-btn" class="btn btn-danger-ghost btn-sm" title="Supprimer cette scène">🗑</button>
+            </div>
+          </div>
+
+          <!-- Selected Bricks Summary -->
+          <div class="studio-section">
+            <div class="studio-section-head">
+              <span class="label-sm">Briques actives (<span id="selected-count">0</span>)</span>
+              <button id="toggle-raw-btn" class="btn-link small">Voir l'assemblage brut ▾</button>
+            </div>
+            <div id="selected-blocks-bar" class="selected-pills"></div>
+            <div id="raw-prompt-box" class="raw-prompt-box hidden">
+              <div class="raw-prompt-label">Assemblage brut automatique :</div>
+              <pre id="raw-prompt-preview"></pre>
+            </div>
+          </div>
+
+          <!-- AI Controls -->
+          <div class="ai-bar">
+            <div class="lang-toggle" role="group" aria-label="Langue du prompt final">
+              <button type="button" class="lang-btn active" data-lang="en">EN</button>
+              <button type="button" class="lang-btn" data-lang="fr">FR</button>
+            </div>
+            <button id="ai-enhance-btn" class="btn btn-ai">
+              <span class="btn-label">✨ Rendre cohérent via IA 2B</span>
+            </button>
+            <button id="resync-btn" class="btn btn-ghost btn-sm" title="Remplacer le prompt final par l'assemblage brut des briques actives">
+              ↻ Resynchroniser
+            </button>
+            <button id="copy-prompt-btn" class="btn btn-ghost btn-sm" title="Copier le prompt final">
+              📋 Copier
+            </button>
+          </div>
+
+          <!-- Final Prompt Textarea -->
+          <div class="studio-section grow">
+            <div class="studio-section-head">
+              <label for="final-prompt-textarea" class="label-sm">Prompt final (modifiable à la main)</label>
+              <span id="prompt-stats" class="muted small">0 mots · 0 car.</span>
+            </div>
+            <textarea
+              id="final-prompt-textarea"
+              class="final-prompt-textarea"
+              rows="7"
+              placeholder="Sélectionnez des briques à gauche puis cliquez sur « ✨ Rendre cohérent via IA 2B » ou éditez librement votre prompt vidéo ici…"
+            ></textarea>
+          </div>
+
+          <!-- Inline Publish Error Box -->
+          <div id="publish-error-box" class="alert alert-error hidden"></div>
+
+          <!-- Publish to n8n CTA -->
+          <div class="publish-bar">
+            <div class="publish-hint muted small" id="n8n-status-hint">
+              Envoie le JSON complet vers votre webhook n8n sécurisé.
+            </div>
+            <button id="publish-n8n-btn" class="btn btn-success">
+              🚀 Envoyer vers n8n
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MOBILE BOTTOM TAB NAVIGATION -->
+    <nav class="mobile-nav" aria-label="Navigation mobile">
+      <button type="button" class="mobile-tab" data-tab="projects">
+        <span class="tab-ico">📁</span>
+        <span>Projets</span>
+      </button>
+      <button type="button" class="mobile-tab active" data-tab="builder">
+        <span class="tab-ico">🧩</span>
+        <span>Briques</span>
+      </button>
+      <button type="button" class="mobile-tab" data-tab="studio">
+        <span class="tab-ico">🎬</span>
+        <span>Prompt <span id="mobile-selected-badge" class="mini-badge">0</span></span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: MANAGE PROJECTS -->
+  <div id="projects-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="projects-modal-title">
+    <div class="modal-backdrop" data-close-modal="projects-modal"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="projects-modal-title">Gérer les projets</h2>
+        <button class="icon-btn" data-close-modal="projects-modal" aria-label="Fermer">✕</button>
+      </div>
+      <form id="create-project-form" class="stack-sm modal-form-box">
+        <input id="new-project-name" type="text" placeholder="Nom du nouveau projet (ex: Pub Parfums)" required />
+        <input id="new-project-desc" type="text" placeholder="Description courte (optionnelle)" />
+        <button type="submit" class="btn btn-primary btn-sm">+ Créer le projet</button>
+      </form>
+      <div id="modal-projects-list" class="card-list scroll-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT BLOCK -->
+  <div id="block-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="block-modal-title">
+    <div class="modal-backdrop" data-close-modal="block-modal"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="block-modal-title">Modifier la brique (Pot commun)</h2>
+        <button class="icon-btn" data-close-modal="block-modal" aria-label="Fermer">✕</button>
+      </div>
+      <form id="edit-block-form" class="stack-md">
+        <input type="hidden" id="edit-block-id" />
+        <div class="field">
+          <label for="edit-block-category">Catégorie</label>
+          <select id="edit-block-category"></select>
+        </div>
+        <div class="field">
+          <label for="edit-block-label">Libellé court (UI)</label>
+          <input id="edit-block-label" type="text" required />
+        </div>
+        <div class="field">
+          <label for="edit-block-value">Description détaillée pour le prompt</label>
+          <textarea id="edit-block-value" rows="4" required></textarea>
+        </div>
+        <div class="field">
+          <label for="edit-block-tags">Tags (séparés par des virgules)</label>
+          <input id="edit-block-tags" type="text" placeholder="nuit, cinéma, pluie" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="delete-block-btn" class="btn btn-danger">🗑 Supprimer</button>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost" data-close-modal="block-modal">Annuler</button>
+          <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NEW CATEGORY -->
+  <div id="category-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="category-modal-title">
+    <div class="modal-backdrop" data-close-modal="category-modal"></div>
+    <div class="modal-card modal-card-sm">
+      <div class="modal-head">
+        <h2 id="category-modal-title">Nouvelle catégorie personnalisée</h2>
+        <button class="icon-btn" data-close-modal="category-modal" aria-label="Fermer">✕</button>
+      </div>
+      <form id="create-category-form" class="stack-md">
+        <div class="field">
+          <label for="new-category-name">Nom de la catégorie</label>
+          <input id="new-category-name" type="text" placeholder="ex: Effets sonores / Météo / Véhicules" required />
+        </div>
+        <div class="modal-actions">
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost" data-close-modal="category-modal">Annuler</button>
+          <button type="submit" class="btn btn-primary">Ajouter</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
